@@ -146,6 +146,21 @@ namespace MagicRemoteService {
 		}
 	}
 	internal static class WebOSCLI {
+		// Where the webOS CLI is found after PATH: the default Node of fnm, which
+		// puts Node on PATH only in a shell it set up, and npm's global prefix.
+		private static readonly string strPath = MagicRemoteService.WebOSCLI.GetPath();
+		private static string GetPath() {
+			string strAppData = System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData);
+			System.Collections.Generic.List<string> lPath = new System.Collections.Generic.List<string> {
+				System.Environment.GetEnvironmentVariable("PATH")
+			};
+			foreach(string strDirectory in new string[] { System.IO.Path.Combine(strAppData, @"fnm\aliases\default"), System.IO.Path.Combine(strAppData, "npm") }) {
+				if(System.IO.Directory.Exists(strDirectory)) {
+					lPath.Add(strDirectory);
+				}
+			}
+			return string.Join(";", lPath);
+		}
 		private static string ExecWebOSCLICommand(string strCommand, string strArgument, System.Collections.Generic.Dictionary<ushort, string> dInput = null, string strWorkingDirectory = null) {
 			System.Diagnostics.Process pProcess = new System.Diagnostics.Process();
 			pProcess.StartInfo.FileName = "cmd";
@@ -154,6 +169,7 @@ namespace MagicRemoteService {
 			}
 			pProcess.StartInfo.Arguments = "/c " + strCommand + " " + strArgument;
 			pProcess.StartInfo.UseShellExecute = false;
+			pProcess.StartInfo.EnvironmentVariables["PATH"] = MagicRemoteService.WebOSCLI.strPath;
 			pProcess.StartInfo.CreateNoWindow = true;
 			pProcess.StartInfo.RedirectStandardInput = true;
 			pProcess.StartInfo.RedirectStandardError = true;

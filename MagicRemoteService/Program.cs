@@ -16,6 +16,10 @@
 		}
 		[System.STAThread]
 		private static void Main() {
+			// The TV package is built under relative paths. Started elevated or as a
+			// service, the process starts in System32, which a 32-bit process sees as
+			// SysWOW64: the 64-bit webOS CLI would then not find the package.
+			System.IO.Directory.SetCurrentDirectory(System.AppDomain.CurrentDomain.BaseDirectory);
 			if(!System.Environment.UserInteractive) {
 				System.Threading.Mutex mServer = new System.Threading.Mutex(false, @"Global\{40169E2A-C106-44BC-84FF-18AD489DB914}", out _, Program.msAll);
 				if(mServer.WaitOne(System.TimeSpan.Zero)) {
