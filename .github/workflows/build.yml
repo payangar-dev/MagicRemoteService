@@ -1,0 +1,59 @@
+name: build
+
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: microsoft/setup-msbuild@v3
+      - uses: nuget/setup-nuget@v4
+
+      - name: Build
+        run: |
+          nuget restore MagicRemoteService.sln
+          msbuild MagicRemoteService.sln /p:Configuration=Release /p:Platform="Any CPU" /nologo /clp:Summary
+
+      # The zip holds what the app needs at run time, as the upstream releases
+      # did: no debug symbols nor XML docs.
+      - name: Package
+        id: package
+        shell: pwsh
+        run: |
+          $out = 'MagicRemoteService/bin/Release'
+          $version = (Get-Item "$out/MagicRemoteService.exe").VersionInfo.FileVersion
+          $zip = "MagicRemoteService_$version.zip"
+          $files = Get-ChildItem $out -Exclude '*.pdb', '*.xml'
+          Compress-Archive -Path $files.FullName -DestinationPath $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  $zip" | Set-Content "$zip.sha256" -NoNewline
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "zip=$zip" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: MagicRemoteService
+          path: MagicRemoteService_*.zip*
+
+      # A tag publishes the release. It must name the version the executable
+      # carries (Properties/AssemblyInfo.cs), so the two never drift apart.
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = '${{ steps.package.outputs.version }}'
+          if ('${{ github.ref_name }}' -ne "v$version") {
+            throw "tag ${{ github.ref_name }} does not match the executable version $version"
+          }
+          $zip = '${{ steps.package.outputs.zip }}'
+          gh release create '${{ github.ref_name }}' $zip "$zip.sha256" --title "$version" --generate-notes
