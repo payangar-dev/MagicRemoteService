@@ -13,7 +13,13 @@ var bOverlay = true;
 var bExtend = true;
 var strAppId = "com.cathwyler.magicremoteservice";
 
-var serService = new Service(strAppId + ".service"); 
+var serService = new Service(strAppId + ".service");
+
+// On webOS 25, the event loop of a service the bus starts drains within a
+// second or two and the process exits before the bus hands it the call that
+// started it: every call then fails with "is not running". An activity does
+// not keep the process alive there; a pending timer does.
+setInterval(function() {}, 30000);
 
 var arrLog = [];
 var dLog = {};
